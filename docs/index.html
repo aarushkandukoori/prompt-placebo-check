@@ -18,10 +18,10 @@
   th { font-weight: 600; background: #f4f4f4; }
   td.num { font-variant-numeric: tabular-nums; }
   .grid { display: grid; grid-template-columns: 150px 1fr; row-gap: 5px; align-items: center; }
-  .row { display: grid; grid-template-columns: repeat(64, 1fr); gap: 2px; }
-  .cell { aspect-ratio: 1; border-radius: 2px; }
+  .row { display: grid; grid-template-columns: repeat(128, 1fr); gap: 1px; height: 16px; }
+  .cell { border-radius: 1px; }
   .cell.ok { background: var(--ok); } .cell.bad { background: var(--bad); }
-  .cell.flip { outline: 2px solid #000; outline-offset: -1px; }
+  .cell.flip { box-shadow: inset 0 0 0 2px #000; }
   .rl { font-size: .8rem; color: var(--muted); }
   .legend { font-size: .82rem; color: var(--muted); margin: 8px 0 18px; display: flex; gap: 18px; flex-wrap: wrap; }
   .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
@@ -43,7 +43,7 @@
   <div class="legend">
     <span><span class="sw" style="background:var(--ok)"></span>correct</span>
     <span><span class="sw" style="background:var(--bad)"></span>wrong</span>
-    <span><span class="sw" style="outline:2px solid #000;outline-offset:-1px"></span>answer differs from the paper prompt</span>
+    <span><span class="sw" style="box-shadow:inset 0 0 0 2px #000"></span>answer differs from the paper prompt</span>
   </div>
   <div class="grid" id="grid"></div>
   <footer>Code and raw outputs - <a href="https://github.com/aarushkandukoori/prompt-placebo-check">github.com/aarushkandukoori/prompt-placebo-check</a><br>Made by Aarush Kandukoori</footer>
@@ -62,13 +62,13 @@ function render() {
   const s = R.settings.find(s => s.model === $("model").value && s.task === $("task").value && s.n === +$("n").value);
   const tb = document.querySelector("#tab tbody"); tb.textContent = ""; $("grid").textContent = "";
   if (!s) { $("headline").textContent = "No run for this setting."; return; }
-  $("headline").textContent = `${s.unstable_items} of 128 items get a different answer under at least one prompt; accuracy spans ${pct(s.acc_range)} across the six prompts.`;
+  $("headline").textContent = `${s.unstable_items} of 128 items get a different answer under at least one prompt; accuracy spans ${(100 * s.acc_range).toFixed(1)} points across the six prompts.`;
   for (const c of CONDS) {
     const e = s.conditions[c]; const tr = tb.insertRow();
     const cells = [NAMES[c], `${pct(e.acc)} [${pct(e.acc_ci[0])}, ${pct(e.acc_ci[1])}]`,
       c === "base" ? "-" : `${e.flips} of 128`,
       c === "base" ? "-" : `${e.delta_acc >= 0 ? "+" : ""}${pct(e.delta_acc)} [${pct(e.delta_ci[0])}, ${pct(e.delta_ci[1])}]`,
-      c === "base" ? "-" : e.mcnemar_p.toFixed(3)];
+      c === "base" ? "-" : (e.mcnemar_p < 0.001 ? "< 0.001" : e.mcnemar_p.toFixed(3))];
     cells.forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i) td.className = "num"; });
     const lab = document.createElement("div"); lab.className = "rl"; lab.textContent = NAMES[c];
     const row = document.createElement("div"); row.className = "row";
