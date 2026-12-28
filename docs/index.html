@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt placebo check - two tasks from Putting Transformer Theories to the Test</title>
+<style>
+  :root { color-scheme: light; --ok: #0072B2; --bad: #E69F00; --ink: #111; --muted: #555; }
+  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  main { max-width: 1060px; margin: 0 auto; padding: 22px 20px 40px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: .9rem; }
+  .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; margin: 10px 0 14px; }
+  label { font-size: .85rem; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  select { font: inherit; padding: 4px 8px; border: 1px solid #999; border-radius: 4px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; margin-bottom: 14px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ddd; }
+  th { font-weight: 600; background: #f4f4f4; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 150px 1fr; row-gap: 5px; align-items: center; }
+  .row { display: grid; grid-template-columns: repeat(64, 1fr); gap: 2px; }
+  .cell { aspect-ratio: 1; border-radius: 2px; }
+  .cell.ok { background: var(--ok); } .cell.bad { background: var(--bad); }
+  .cell.flip { outline: 2px solid #000; outline-offset: -1px; }
+  .rl { font-size: .8rem; color: var(--muted); }
+  .legend { font-size: .82rem; color: var(--muted); margin: 8px 0 18px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+  .big { font-size: 1.05rem; margin: 6px 0 10px; }
+  footer { margin-top: 26px; font-size: .82rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Does the prompt move the score? A placebo check on two LLM tasks</h1>
+  <p class="sub">Based on the task setup of Altabaa, Schnabel and Tomlinson, "Putting Transformer Theories to the Test" (arXiv:2610.32104). Tasks reimplemented from the paper text; items drawn fresh. Qwen2.5 Instruct, 4-bit, greedy decoding, 128 items per setting.</p>
+  <div class="controls">
+    <label>Model <select id="model"></select></label>
+    <label>Task <select id="task"><option value="all">All</option><option value="edge">Edge Existence</option></select></label>
+    <label>Input size n <select id="n"><option>16</option><option>64</option><option>128</option></select></label>
+  </div>
+  <p class="big" id="headline"></p>
+  <table id="tab"><thead><tr><th>Prompt</th><th>Accuracy [95% interval]</th><th>Answers changed vs paper prompt</th><th>Accuracy change [paired 95% interval]</th><th>McNemar p</th></tr></thead><tbody></tbody></table>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--ok)"></span>correct</span>
+    <span><span class="sw" style="background:var(--bad)"></span>wrong</span>
+    <span><span class="sw" style="outline:2px solid #000;outline-offset:-1px"></span>answer differs from the paper prompt</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <footer>Code and raw outputs - <a href="https://github.com/aarushkandukoori/prompt-placebo-check">github.com/aarushkandukoori/prompt-placebo-check</a><br>Made by Aarush Kandukoori</footer>
+</main>
+<script src="data.js"></script>
+<script>
+const NAMES = {base: "Paper prompt", sys_reword_1: "System reworded 1", sys_reword_2: "System reworded 2",
+  order_312: "Examples order 3,1,2", order_231: "Examples order 2,3,1", preamble: "Placebo preamble"};
+const CONDS = Object.keys(NAMES);
+const R = window.RESULTS;
+const $ = (id) => document.getElementById(id);
+for (const m of [...new Set(R.settings.map(s => s.model))]) $("model").add(new Option(m, m));
+$("model").value = "1.5B";
+const pct = (x) => (100 * x).toFixed(1) + "%";
+function render() {
+  const s = R.settings.find(s => s.model === $("model").value && s.task === $("task").value && s.n === +$("n").value);
+  const tb = document.querySelector("#tab tbody"); tb.textContent = ""; $("grid").textContent = "";
+  if (!s) { $("headline").textContent = "No run for this setting."; return; }
+  $("headline").textContent = `${s.unstable_items} of 128 items get a different answer under at least one prompt; accuracy spans ${pct(s.acc_range)} across the six prompts.`;
+  for (const c of CONDS) {
+    const e = s.conditions[c]; const tr = tb.insertRow();
+    const cells = [NAMES[c], `${pct(e.acc)} [${pct(e.acc_ci[0])}, ${pct(e.acc_ci[1])}]`,
+      c === "base" ? "-" : `${e.flips} of 128`,
+      c === "base" ? "-" : `${e.delta_acc >= 0 ? "+" : ""}${pct(e.delta_acc)} [${pct(e.delta_ci[0])}, ${pct(e.delta_ci[1])}]`,
+      c === "base" ? "-" : e.mcnemar_p.toFixed(3)];
+    cells.forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i) td.className = "num"; });
+    const lab = document.createElement("div"); lab.className = "rl"; lab.textContent = NAMES[c];
+    const row = document.createElement("div"); row.className = "row";
+    s.items[c].forEach(([ok, pred], i) => {
+      const d = document.createElement("div");
+      const flip = c !== "base" && JSON.stringify(pred) !== JSON.stringify(s.items.base[i][1]);
+      d.className = "cell " + (ok ? "ok" : "bad") + (flip ? " flip" : "");
+      d.title = `item ${i}: answer ${JSON.stringify(pred)}, correct ${JSON.stringify(s.labels[i])}`;
+      row.appendChild(d);
+    });
+    $("grid").append(lab, row);
+  }
+}
+["model", "task", "n"].forEach(id => $(id).addEventListener("change", render));
+render();
+</script>
+</body>
+</html>
