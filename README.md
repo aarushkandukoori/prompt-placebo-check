@@ -12,7 +12,7 @@ Results page: https://aarushkandukoori.github.io/prompt-placebo-check/
 
 [![demo video](docs/video/prompt-placebo-demo-preview.gif)](https://aarushkandukoori.github.io/prompt-placebo-check/video/)
 
-Narrated walk through the results page (57 seconds): https://aarushkandukoori.github.io/prompt-placebo-check/video/
+Narrated walk through the results page (61 seconds): https://aarushkandukoori.github.io/prompt-placebo-check/video/
 
 ![results](figures/robustness.png)
 
